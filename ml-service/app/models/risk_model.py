@@ -145,7 +145,8 @@ class RiskModel:
             risk_score += 0.3
             reasons.append("Multiple recent failed attempts")
         
-        if context.get('resource_sensitivity') == 'HIGH':
+        # Do not add extra risk for admins on high-sensitivity resources
+        if context.get('resource_sensitivity') == 'HIGH' and context.get('user_role') != 'ADMIN':
             risk_score += 0.2
             reasons.append("High-sensitivity resource")
         

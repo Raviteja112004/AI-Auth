@@ -40,10 +40,17 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     try {
       const response = await api.post('/auth/login', { email, password });
-      const { accessToken, user: userData, requires_mfa } = response.data;
+      const { accessToken, user: userData, requires_mfa, temp_token, mfa_token_id, otp, risk_score, reason } = response.data;
       
       if (requires_mfa) {
-        return { requires_mfa: true, ...response.data };
+        return { 
+          requires_mfa: true, 
+          temp_token,
+          mfa_token_id,
+          otp,
+          risk_score,
+          reason
+        };
       }
       
       setToken(accessToken);

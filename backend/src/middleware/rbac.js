@@ -125,18 +125,50 @@ const { collectContext } = require('../utils/contextCollector');
 const { evaluateRisk } = require('../services/mlService');
 const { AccessLog } = require('../models');
 
-// Note: this factory must be synchronous so routes can spread the returned middleware array
 function contextAwareAuth(action, resource) {
   // First apply RBAC check
   const rbacCheck = requirePermission(action, resource);
-  
   return [
     rbacCheck, // RBAC check runs first
     async (req, res, next) => {
       try {
         // If we reach here, RBAC allowed the request
-        // Now collect context and evaluate risk
+        // ADMIN role bypasses AI risk evaluation for admin operations
+        // This ensures admins can always perform admin tasks without AI blocking
+        const isAdminOperation = resource.startsWith('/admin') || 
+                                 resource === '/admin/users' ||
+                                 resource.startsWith('/logs') || 
+                                 resource.startsWith('/ml/metrics');
         
+        if (req.user && req.user.role === 'ADMIN' && isAdminOperation) {
+          // Admin operations bypass AI risk evaluation
+          // Collect context for logging only (not for risk evaluation)
+          const contextData = await collectContext(req, req.user, resource, action);
+          
+          // Log the access attempt with ADMIN bypass reason
+          await AccessLog.create({
+            user_id: req.user.id,
+            resource,
+            action,
+            ip_address: contextData.ip,
+            device_fingerprint: contextData.deviceFingerprint,
+            location: contextData.location,
+            risk_score: 0.0,
+            decision: 'ALLOW',
+            reason: 'ADMIN bypass - admin operations always allowed',
+            context_snapshot: contextData.context
+          });
+          
+          // Attach decision info to request
+          req.authDecision = 'ALLOW';
+          req.riskScore = 0.0;
+          req.authReason = 'ADMIN bypass - full admin access';
+          
+          // Continue to route handler without AI risk check
+          return next();
+        }
+        
+        // For non-admin operations or non-admin users, proceed with AI risk evaluation
         const contextData = await collectContext(
           req,
           req.user,

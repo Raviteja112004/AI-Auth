@@ -81,6 +81,9 @@ async function verifyMFA(req, res) {
   try {
     const { otp, mfa_token_id } = req.body;
     const userId = req.user.id;
+    const jwt = require('jsonwebtoken');
+    const { v4: uuidv4 } = require('uuid');
+    const { Session, User } = require('../models');
     
     if (!otp || !mfa_token_id) {
       return res.status(400).json({
@@ -98,7 +101,11 @@ async function verifyMFA(req, res) {
         expires_at: {
           [require('sequelize').Op.gt]: new Date()
         }
-      }
+      },
+      include: [{
+        model: Session,
+        as: 'session'
+      }]
     });
     
     if (!mfaToken) {
@@ -144,13 +151,75 @@ async function verifyMFA(req, res) {
       used_at: new Date()
     });
     
-    // Mark session as MFA-verified (elevated)
-    if (req.session) {
-      // Store MFA verification in session metadata
-      // In production, you might want a separate table for elevated sessions
+    // Get user for token generation
+    const user = await User.findByPk(userId);
+    
+    // If this is from login flow (temp session exists), create proper session and tokens
+    if (req.session && req.session.device_info?.mfaPending) {
+      // Revoke temporary session
       await req.session.update({
+        revoked: true,
+        revoked_at: new Date()
+      });
+      
+      // Generate proper tokens
+      const jti = uuidv4();
+      const { generateTokens } = require('./authController');
+      const { accessToken, refreshToken } = generateTokens(user, jti);
+      
+      // Create new session
+      const expiresAt = new Date();
+      expiresAt.setMinutes(expiresAt.getMinutes() + 15);
+      
+      const newSession = await Session.create({
+        user_id: userId,
+        jwt_id: jti,
+        expires_at: expiresAt,
         device_info: {
           ...req.session.device_info,
+          mfa_verified: true,
+          mfa_verified_at: new Date(),
+          mfaPending: false
+        },
+        ip_address: req.ip
+      });
+      
+      // Update last login
+      await user.update({
+        last_login_at: new Date()
+      });
+      
+      // Log successful MFA verification
+      await AccessLog.create({
+        user_id: userId,
+        resource: '/auth/verify-mfa',
+        action: 'mfa_verify',
+        ip_address: req.ip,
+        decision: 'ALLOW',
+        reason: 'MFA verified successfully - login completed'
+      });
+      
+      return res.json({
+        message: 'MFA verified successfully',
+        verified: true,
+        accessToken,
+        refreshToken,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role
+        },
+        elevated_until: new Date(Date.now() + 10 * 60 * 1000)
+      });
+    }
+    
+    // If this is for an existing session (elevating permissions)
+    if (req.session && !req.session.device_info?.mfaPending) {
+      const deviceInfo = req.session.device_info || {};
+      await req.session.update({
+        device_info: {
+          ...deviceInfo,
           mfa_verified: true,
           mfa_verified_at: new Date()
         }
@@ -170,7 +239,6 @@ async function verifyMFA(req, res) {
     res.json({
       message: 'MFA verified successfully',
       verified: true,
-      // Session is now elevated for 10 minutes
       elevated_until: new Date(Date.now() + 10 * 60 * 1000)
     });
   } catch (error) {

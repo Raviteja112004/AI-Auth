@@ -33,13 +33,17 @@ const Login = () => {
       const result = await login(email, password);
       
       if (result.requires_mfa) {
-        // Request MFA OTP
-        const mfaResponse = await api.post('/auth/request-mfa');
-        setMfaTokenId(mfaResponse.data.mfa_token_id);
+        // MFA required - OTP is already generated and included in response
+        setMfaTokenId(result.mfa_token_id);
         setMfaRequired(true);
+        // Store temp token for MFA verification
+        if (result.temp_token) {
+          localStorage.setItem('temp_token', result.temp_token);
+          api.defaults.headers.common['Authorization'] = `Bearer ${result.temp_token}`;
+        }
         // In development, show OTP
-        if (mfaResponse.data.otp) {
-          alert(`MFA OTP (Demo): ${mfaResponse.data.otp}`);
+        if (result.otp) {
+          alert(`MFA OTP (Demo): ${result.otp}\n\nEnter this code to complete login.`);
         }
       } else {
         navigate('/dashboard');
@@ -57,11 +61,27 @@ const Login = () => {
     setLoading(true);
 
     try {
-      await api.post('/auth/verify-mfa', {
+      // Use temp token if available
+      const tempToken = localStorage.getItem('temp_token');
+      if (tempToken) {
+        api.defaults.headers.common['Authorization'] = `Bearer ${tempToken}`;
+      }
+      
+      const response = await api.post('/auth/verify-mfa', {
         otp,
         mfa_token_id: mfaTokenId,
       });
-      navigate('/dashboard');
+      
+      // If login is complete, store actual tokens
+      if (response.data.accessToken) {
+        localStorage.setItem('token', response.data.accessToken);
+        localStorage.removeItem('temp_token');
+        api.defaults.headers.common['Authorization'] = `Bearer ${response.data.accessToken}`;
+        // Update auth context
+        window.location.href = '/dashboard'; // Force reload to update context
+      } else {
+        navigate('/dashboard');
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'MFA verification failed');
     } finally {

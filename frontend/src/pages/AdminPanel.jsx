@@ -18,6 +18,9 @@ import {
   InputLabel,
   AppBar,
   Toolbar,
+  Alert,
+  Snackbar,
+  CircularProgress,
 } from '@mui/material';
 import { useAuth } from '../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
@@ -37,12 +40,21 @@ const AdminPanel = () => {
     fetchUsers();
   }, [user]);
 
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
   const fetchUsers = async () => {
     try {
+      setLoading(true);
+      setError('');
       const response = await api.get('/users');
       setUsers(response.data.users);
     } catch (error) {
       console.error('Failed to fetch users:', error);
+      setError(error.response?.data?.message || 'Failed to fetch users');
+      if (error.response?.status === 403) {
+        setError('Access denied. You do not have permission to view users.');
+      }
     } finally {
       setLoading(false);
     }
@@ -50,24 +62,46 @@ const AdminPanel = () => {
 
   const handleRoleChange = async (userId, newRole) => {
     try {
+      setError('');
+      setSuccess('');
       await api.patch(`/users/${userId}/role`, { role: newRole });
+      setSuccess('User role updated successfully');
       fetchUsers();
+      setTimeout(() => setSuccess(''), 3000);
     } catch (error) {
       console.error('Failed to update role:', error);
+      setError(error.response?.data?.message || 'Failed to update user role');
+      if (error.response?.status === 403) {
+        setError('Access denied. Admin permissions required.');
+      }
+      setTimeout(() => setError(''), 5000);
     }
   };
 
   const handleStatusToggle = async (userId) => {
     try {
+      setError('');
+      setSuccess('');
       await api.patch(`/users/${userId}/status`);
+      setSuccess('User status updated successfully');
       fetchUsers();
+      setTimeout(() => setSuccess(''), 3000);
     } catch (error) {
       console.error('Failed to toggle status:', error);
+      setError(error.response?.data?.message || 'Failed to update user status');
+      if (error.response?.status === 403) {
+        setError('Access denied. Admin permissions required.');
+      }
+      setTimeout(() => setError(''), 5000);
     }
   };
 
-  if (loading) {
-    return <Typography>Loading...</Typography>;
+  if (loading && users.length === 0) {
+    return (
+      <Box display="flex" justifyContent="center" alignItems="center" minHeight="100vh">
+        <CircularProgress />
+      </Box>
+    );
   }
 
   return (
@@ -96,6 +130,18 @@ const AdminPanel = () => {
         <Typography variant="h4" gutterBottom>
           User Management
         </Typography>
+
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>
+            {error}
+          </Alert>
+        )}
+
+        {success && (
+          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSuccess('')}>
+            {success}
+          </Alert>
+        )}
 
         <Paper sx={{ p: 2 }}>
           <TableContainer>

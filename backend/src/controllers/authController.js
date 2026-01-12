@@ -196,14 +196,106 @@ async function login(req, res) {
     
     // Update user last login info
     await user.update({
-      last_login_at: new Date(),
       last_ip: contextData.ip,
       last_device: contextData.deviceFingerprint,
       last_location: contextData.location,
       failed_attempts: 0 // Reset on successful login
     });
     
-    // Generate tokens
+    // Log access attempt
+    await AccessLog.create({
+      user_id: user.id,
+      resource: '/auth/login',
+      action: 'login',
+      ip_address: contextData.ip,
+      device_fingerprint: contextData.deviceFingerprint,
+      location: contextData.location,
+      risk_score: riskEvaluation.risk_score,
+      decision: riskEvaluation.decision,
+      reason: riskEvaluation.reason,
+      context_snapshot: contextData.context
+    });
+    
+    // If high risk, deny login
+    if (riskEvaluation.decision === 'DENY') {
+      return res.status(403).json({
+        error: 'Login denied',
+        message: 'Login attempt flagged as high risk',
+        reason: riskEvaluation.reason,
+        risk_score: riskEvaluation.risk_score
+      });
+    }
+    
+    // If medium risk, require MFA - Generate temporary token for MFA flow
+    if (riskEvaluation.decision === 'MFA_REQUIRED') {
+      // Generate temporary token (short-lived, just for MFA request)
+      const tempJti = uuidv4();
+      const tempToken = jwt.sign(
+        {
+          userId: user.id,
+          email: user.email,
+          role: user.role,
+          mfaPending: true
+        },
+        process.env.JWT_SECRET,
+        {
+          expiresIn: '5m', // 5 minutes for MFA completion
+          jwtid: tempJti
+        }
+      );
+      
+      // Create temporary session for MFA
+      const tempExpiresAt = new Date();
+      tempExpiresAt.setMinutes(tempExpiresAt.getMinutes() + 5);
+      
+      const tempSession = await Session.create({
+        user_id: user.id,
+        jwt_id: tempJti,
+        expires_at: tempExpiresAt,
+        device_info: {
+          userAgent: req.headers['user-agent'],
+          fingerprint: contextData.deviceFingerprint,
+          mfaPending: true
+        },
+        ip_address: contextData.ip
+      });
+      
+      // Generate OTP directly here for better UX
+      const bcrypt = require('bcrypt');
+      const { MFAToken } = require('../models');
+      
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otpHash = await bcrypt.hash(otp, 10);
+      const otpExpiresAt = new Date();
+      otpExpiresAt.setMinutes(otpExpiresAt.getMinutes() + 5);
+      
+      const mfaToken = await MFAToken.create({
+        user_id: user.id,
+        otp_hash: otpHash,
+        expires_at: otpExpiresAt,
+        session_id: tempSession.id
+      });
+      
+      // Log OTP generation (for demo, include in response)
+      logger.info('MFA OTP generated during login', {
+        userId: user.id,
+        mfaTokenId: mfaToken.id,
+        otp: otp // Demo only
+      });
+      
+      return res.status(200).json({
+        message: 'MFA required',
+        requires_mfa: true,
+        temp_token: tempToken, // Temporary token for MFA request/verify
+        mfa_token_id: mfaToken.id,
+        risk_score: riskEvaluation.risk_score,
+        reason: riskEvaluation.reason,
+        otp: process.env.NODE_ENV === 'development' ? otp : undefined // Demo only
+      });
+    }
+    
+    // Low risk - allow login
+    // Generate tokens for successful login
     const jti = uuidv4();
     const { accessToken, refreshToken } = generateTokens(user, jti);
     
@@ -222,43 +314,11 @@ async function login(req, res) {
       ip_address: contextData.ip
     });
     
-    // Log successful login
-    await AccessLog.create({
-      user_id: user.id,
-      resource: '/auth/login',
-      action: 'login',
-      ip_address: contextData.ip,
-      device_fingerprint: contextData.deviceFingerprint,
-      location: contextData.location,
-      risk_score: riskEvaluation.risk_score,
-      decision: riskEvaluation.decision === 'DENY' ? 'DENY' : 'ALLOW',
-      reason: riskEvaluation.reason,
-      context_snapshot: contextData.context
+    // Update last login time only on successful login
+    await user.update({
+      last_login_at: new Date()
     });
     
-    // If high risk, deny login
-    if (riskEvaluation.decision === 'DENY') {
-      return res.status(403).json({
-        error: 'Login denied',
-        message: 'Login attempt flagged as high risk',
-        reason: riskEvaluation.reason,
-        risk_score: riskEvaluation.risk_score
-      });
-    }
-    
-    // If medium risk, require MFA
-    if (riskEvaluation.decision === 'MFA_REQUIRED') {
-      // Generate OTP (will be handled by MFA controller)
-      // For now, return response indicating MFA is required
-      return res.status(200).json({
-        message: 'MFA required',
-        requires_mfa: true,
-        risk_score: riskEvaluation.risk_score,
-        reason: riskEvaluation.reason
-      });
-    }
-    
-    // Low risk - allow login
     res.json({
       message: 'Login successful',
       accessToken,

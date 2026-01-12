@@ -3,14 +3,14 @@ const bcrypt = require('bcrypt');
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const password_hash = await bcrypt.hash('Admin123!@#', 12);
-    
+    const password_hash = await bcrypt.hash('Admin@123', 12);
+
     // Create admin user
     await queryInterface.bulkInsert('users', [
       {
         id: Sequelize.literal("uuid_generate_v4()"),
         name: 'Admin User',
-        email: 'admin@example.com',
+        email: 'admin@tech.com',
         password_hash: password_hash,
         role: 'ADMIN',
         is_active: true,
@@ -22,7 +22,7 @@ module.exports = {
   },
 
   async down(queryInterface, Sequelize) {
-    await queryInterface.bulkDelete('users', { email: 'admin@example.com' }, {});
+    await queryInterface.bulkDelete('users', { email: 'admin@tech.com' }, {});
   }
 };
 
