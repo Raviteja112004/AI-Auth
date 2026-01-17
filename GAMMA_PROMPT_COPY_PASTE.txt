@@ -1,0 +1,45 @@
+Create a professional 10-slide academic presentation for a Final Year Project titled "AI-driven Role- and Context-Based Authentication & Authorization Framework". Use minimal images (user will add later), focus on technical content, modern professional design.
+
+SLIDE 1 - TITLE SLIDE:
+Title: AI-driven Role- and Context-Based Authentication & Authorization Framework
+Subtitle: Combining Traditional RBAC with AI-Powered Context-Aware Risk Assessment
+Include: Presenter name, institution, date, project tagline about adaptive security
+
+SLIDE 2 - PROBLEM STATEMENT:
+Title: Problem Statement & Motivation
+Content: Traditional authentication systems rely on static role-based permissions that don't adapt to changing contexts. Users with valid credentials can access resources from any location, device, or time without additional verification. Vulnerabilities include credential theft, device hijacking, and privilege escalation attacks. Current systems lack real-time risk assessment capabilities. Need for adaptive security that responds to behavioral anomalies and emerging threats.
+
+SLIDE 3 - OBJECTIVES:
+Title: Project Objectives
+Content: 1) Secure Authentication - JWT-based with bcrypt password hashing (12 rounds) and session management. 2) Role-Based Access Control - Define and enforce permissions for ADMIN, MANAGER, USER, GUEST roles. 3) Context-Aware Authorization - Integrate AI/ML models evaluating risk from IP, device, location, time, and behavior patterns. 4) Adaptive Security - Dynamically require MFA or deny access based on real-time risk assessment. 5) Comprehensive Logging - Detailed audit logs with full context snapshots. 6) Admin Management - Interfaces for users, roles, and permissions. 7) Model Monitoring - Track and visualize ML model performance metrics.
+
+SLIDE 4 - ARCHITECTURE:
+Title: System Architecture
+Content: Three-Tier Architecture: 1) Frontend Layer (React SPA - Port 5173) - React 18 with Material-UI for authentication, dashboard, admin panel, access logs, ML metrics. 2) Backend Layer (Node.js + Express - Port 3000) - REST API with JWT authentication, RBAC middleware, context collection, risk evaluation, access logging, session management. 3) ML Service Layer (Python FastAPI - Port 8000) - Risk evaluation using ML models, risk score prediction (0-1 scale), decision making (ALLOW, MFA_REQUIRED, DENY). 4) Database Layer (PostgreSQL) - 7 core tables: users, roles, permissions, role_permissions, sessions, access_logs, mfa_tokens. Data Flow: Frontend → Backend → ML Service → Database.
+
+SLIDE 5 - TECH STACK:
+Title: Technology Stack
+Content: Backend: Node.js 18+, Express.js, PostgreSQL 14+, Sequelize ORM, JWT (jsonwebtoken), bcrypt (12 rounds), express-validator. Frontend: React 18+, Vite, Axios, React Router, Material-UI, Recharts. ML Service: FastAPI, scikit-learn, pandas, numpy, pickle/joblib, Random Forest and Logistic Regression models. Database: PostgreSQL, Sequelize CLI migrations, uuid-ossp extension.
+
+SLIDE 6 - KEY FEATURES:
+Title: Key Features & Capabilities
+Content: 1) Authentication System - Secure registration with password validation (8+ chars, uppercase, lowercase, number, special char), JWT with refresh tokens, session management with revocation, bcrypt hashing. 2) RBAC - Four roles (ADMIN, MANAGER, USER, GUEST), permission-based access, RBAC middleware, admin panel. 3) Context-Aware AI Authorization - ML risk evaluation, context collection (IP, device fingerprint, geolocation, time patterns, behavior history), risk score (0-1), dynamic decisions (ALLOW, MFA_REQUIRED, DENY), RBAC integration. 4) MFA - OTP-based for medium-risk, 6-digit OTP, time-limited elevated sessions (10 minutes), attempt logging. 5) Comprehensive Logging - All decisions logged with context, risk scores recorded, decision reasons captured, filterable logs interface.
+
+SLIDE 7 - WORKFLOW:
+Title: Decision Engine & Workflow
+Content: Authentication Flow: User submits credentials → Backend validates → Collects context (IP, device, location, time, behavior) → ML Service evaluates risk → Returns risk score (0-1) and decision → Backend makes final decision. Decision Logic: RBAC Check First - If no permission → DENY. If RBAC Allows → AI Risk Evaluation: Risk < 0.4 → ALLOW (Low Risk), Risk 0.4-0.7 → MFA_REQUIRED (Medium Risk), Risk ≥ 0.7 → DENY (High Risk). All decisions logged with full context. Authorization Flow: API request with JWT → Validate JWT and session → RBAC verifies permissions → Collect context and evaluate risk → Make decision and log result.
+
+SLIDE 8 - ML MODEL:
+Title: ML Model & Risk Assessment
+Content: Model Features: User role (one-hot encoded), account age, device/IP novelty, impossible travel detection, time-based features (cyclic encoding), failed attempt counts, resource sensitivity, historical access patterns. Model Training: Synthetic data generation, multiple models tested (Random Forest, Logistic Regression), best model selected by F1 score, saved as pickle file. Risk Thresholds: Low Risk (< 0.4) → ALLOW, Medium Risk (0.4-0.7) → MFA_REQUIRED, High Risk (≥ 0.7) → DENY. Model Metrics: Accuracy, Precision, Recall, F1 Score, confusion matrix visualization, performance monitoring dashboard.
+
+SLIDE 9 - SECURITY:
+Title: Security Features & Implementation
+Content: Password Security - Strong policy enforcement, bcrypt hashing (12 rounds), validation on registration. Token Security - Short-lived access tokens (15 minutes), refresh token rotation, session revocation, secure JWT secrets. Rate Limiting - Login attempts (5 per 15 minutes), OTP requests (3 per 5 minutes), prevents brute force. Context-Aware Protection - Device fingerprinting, IP tracking, impossible travel detection, time-based risk assessment, failed attempt tracking, behavioral anomaly detection. Audit Trail - All decisions logged, full context snapshots, risk scores recorded, decision reasons captured, compliance-ready logs. Database Security - Connection pooling, prepared statements, UUID primary keys, foreign key constraints.
+
+SLIDE 10 - DEMO & RESULTS:
+Title: Demo Scenarios & Results
+Content: Scenario 1 - Low Risk Login: Known device/IP, normal business hours, recent successful login → Result: ALLOW, Risk Score < 0.4. Scenario 2 - Medium Risk Login: New device, different location (same country), normal hours → Result: MFA_REQUIRED, Risk Score 0.4-0.7, Action: 6-digit OTP generated. Scenario 3 - High Risk Attempt: Admin access from unknown IP, impossible travel detected, multiple failed attempts → Result: DENY, Risk Score ≥ 0.7, Action: Logged and flagged. Key Results: Successfully combines RBAC with AI risk assessment, real-time threat detection, adaptive security, comprehensive logging, user-friendly MFA flow, admin dashboard. Project Statistics: 7 database tables, 3 service layers, multiple ML models tested, full-stack implementation with modern technologies.
+
+Design Requirements: Professional color scheme (blues/grays/modern tech colors), minimal placeholder areas for images, clear readable fonts, structured bullet points, visually balanced spacing, suitable for academic/technical audience. Create exactly 10 content slides (user will add Thank You slide separately).
+

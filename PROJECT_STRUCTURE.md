@@ -213,8 +213,8 @@ npm run dev
 ## 🔑 Default Credentials
 
 After running seeders:
-- **Email**: `admin@example.com`
-- **Password**: `Admin123!@#`
+- **Email**: `admin@tech.com`
+- **Password**: `Admin@123`
 - **Role**: ADMIN
 
 ## 📊 Access URLs

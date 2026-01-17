@@ -4,15 +4,21 @@ const config = require('../../config/database');
 const env = process.env.NODE_ENV || 'development';
 const dbConfig = config[env];
 
+// Ensure password is always a string for Sequelize
+const password = dbConfig.password !== undefined && dbConfig.password !== null 
+  ? String(dbConfig.password) 
+  : '';
+
 const sequelize = new Sequelize(
   dbConfig.database,
   dbConfig.username,
-  dbConfig.password,
+  password, // Use validated password
   {
     host: dbConfig.host,
     port: dbConfig.port,
     dialect: dbConfig.dialect,
     logging: dbConfig.logging,
+    pool: dbConfig.pool || {},
     dialectOptions: dbConfig.dialectOptions || {}
   }
 );

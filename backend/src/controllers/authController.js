@@ -482,7 +482,8 @@ module.exports = {
   login,
   logout,
   refreshToken,
-  getCurrentUser
+  getCurrentUser,
+  generateTokens // Export for use in mfaController
 };
 
 

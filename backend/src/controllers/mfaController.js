@@ -92,6 +92,17 @@ async function verifyMFA(req, res) {
       });
     }
     
+    // Ensure OTP is a string and trim whitespace
+    const otpString = String(otp).trim();
+    
+    // Validate OTP format (should be 6 digits)
+    if (!/^\d{6}$/.test(otpString)) {
+      return res.status(400).json({
+        error: 'Invalid OTP format',
+        message: 'OTP must be exactly 6 digits'
+      });
+    }
+    
     // Find MFA token
     const mfaToken = await MFAToken.findOne({
       where: {
@@ -125,11 +136,35 @@ async function verifyMFA(req, res) {
       });
     }
     
-    // Verify OTP
-    const otpValid = await bcrypt.compare(otp, mfaToken.otp_hash);
+    // Verify OTP (ensure it's a string for bcrypt comparison)
+    // Log for debugging (development only)
+    if (process.env.NODE_ENV === 'development') {
+      logger.info('Verifying OTP', {
+        otpReceived: otp,
+        otpType: typeof otp,
+        otpString: otpString,
+        otpLength: otpString.length,
+        mfaTokenId: mfa_token_id,
+        mfaTokenCreated: mfaToken.created_at
+      });
+    }
+    
+    const otpValid = await bcrypt.compare(otpString, mfaToken.otp_hash);
     
     if (!otpValid) {
-      // Log failed attempt
+      // Log failed attempt with debugging info (development only)
+      logger.warn('MFA OTP verification failed', {
+        userId,
+        mfaTokenId: mfa_token_id,
+        otpReceived: otp,
+        otpType: typeof otp,
+        otpString: otpString,
+        otpLength: otpString.length,
+        mfaTokenExists: !!mfaToken,
+        mfaTokenExpired: mfaToken ? new Date() > mfaToken.expires_at : null,
+        mfaTokenCreated: mfaToken ? mfaToken.created_at : null
+      });
+      
       await AccessLog.create({
         user_id: userId,
         resource: '/auth/verify-mfa',
